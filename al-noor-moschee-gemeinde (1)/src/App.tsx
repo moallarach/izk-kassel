@@ -72,24 +72,51 @@ const NAV_ITEMS: Array<{
   { key: 'community', label: 'Gemeinde', desktopLabel: 'Gemeinde', icon: Info },
 ];
 
+function normalizeBootstrapPayload(raw?: Partial<BootstrapPayload> | null): BootstrapPayload {
+  const safe = raw && typeof raw === 'object' ? raw : {};
+  const rawIqama = (safe.iqamaRules || {}) as Partial<BootstrapPayload['iqamaRules']>;
+
+  return {
+    settings: {
+      ...FALLBACK_BOOTSTRAP.settings,
+      ...(safe.settings && typeof safe.settings === 'object' ? safe.settings : {}),
+    },
+    banner: {
+      ...FALLBACK_BOOTSTRAP.banner,
+      ...(safe.banner && typeof safe.banner === 'object' ? safe.banner : {}),
+    },
+    iqamaRules: {
+      Fajr: { ...FALLBACK_BOOTSTRAP.iqamaRules.Fajr, ...(rawIqama.Fajr || {}) },
+      Dhuhr: { ...FALLBACK_BOOTSTRAP.iqamaRules.Dhuhr, ...(rawIqama.Dhuhr || {}) },
+      Asr: { ...FALLBACK_BOOTSTRAP.iqamaRules.Asr, ...(rawIqama.Asr || {}) },
+      Maghrib: { ...FALLBACK_BOOTSTRAP.iqamaRules.Maghrib, ...(rawIqama.Maghrib || {}) },
+      Isha: { ...FALLBACK_BOOTSTRAP.iqamaRules.Isha, ...(rawIqama.Isha || {}) },
+    },
+    tasks: Array.isArray(safe.tasks) ? safe.tasks : FALLBACK_BOOTSTRAP.tasks,
+    availability: Array.isArray(safe.availability) ? safe.availability : FALLBACK_BOOTSTRAP.availability,
+    events: Array.isArray(safe.events) ? safe.events : FALLBACK_BOOTSTRAP.events,
+    lostFound: Array.isArray(safe.lostFound) ? safe.lostFound : FALLBACK_BOOTSTRAP.lostFound,
+  };
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('prayer');
   const [data, setData] = useState<BootstrapPayload>(() => {
     try {
       const cached = localStorage.getItem(BOOTSTRAP_CACHE_KEY);
       if (cached) {
-        const parsed = JSON.parse(cached) as BootstrapPayload;
-        return {
-          ...FALLBACK_BOOTSTRAP,
-          ...parsed,
-          settings: {
-            ...FALLBACK_BOOTSTRAP.settings,
-            ...(parsed.settings || {}),
-          },
-        };
+        const parsed = JSON.parse(cached) as Partial<BootstrapPayload> | null;
+        if (parsed && typeof parsed === 'object' && parsed.settings && typeof parsed.settings === 'object') {
+          return normalizeBootstrapPayload(parsed);
+        }
+        localStorage.removeItem(BOOTSTRAP_CACHE_KEY);
       }
     } catch {
-      // ignore
+      try {
+        localStorage.removeItem(BOOTSTRAP_CACHE_KEY);
+      } catch {
+        // ignore
+      }
     }
     return FALLBACK_BOOTSTRAP;
   });
@@ -97,9 +124,13 @@ export default function App() {
   const isOnline = useOnlineStatus();
 
   const updateData = (next: BootstrapPayload) => {
-    setData(next);
+    if (!next || typeof next !== 'object' || !next.settings || typeof next.settings !== 'object') {
+      return;
+    }
+    const normalized = normalizeBootstrapPayload(next);
+    setData(normalized);
     try {
-      localStorage.setItem(BOOTSTRAP_CACHE_KEY, JSON.stringify(next));
+      localStorage.setItem(BOOTSTRAP_CACHE_KEY, JSON.stringify(normalized));
     } catch {
       // ignore
     }
@@ -109,7 +140,7 @@ export default function App() {
     let active = true;
     fetchBootstrap()
       .then((payload) => {
-        if (active && payload) {
+        if (active && payload && payload.settings) {
           updateData(payload);
         }
       })

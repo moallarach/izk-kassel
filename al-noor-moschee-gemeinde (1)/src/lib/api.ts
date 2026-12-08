@@ -10,14 +10,33 @@ import type {
   MosqueSettings,
 } from '../types';
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim();
-const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
+function cleanEnv(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/^['"]|['"]$/g, '').trim();
+}
 
-export const isSupabaseMode = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+function isValidHttpUrl(raw: string): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+const SUPABASE_URL = cleanEnv(import.meta.env.VITE_SUPABASE_URL);
+const SUPABASE_ANON_KEY = cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY);
+
+export const isSupabaseMode = Boolean(isValidHttpUrl(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 0);
+export const hasIncompleteSupabaseConfig = Boolean((SUPABASE_URL || SUPABASE_ANON_KEY) && !isSupabaseMode);
 
 let supabaseClient: SupabaseClient | null = null;
 
 function getSupabase(): SupabaseClient {
+  if (!isSupabaseMode) {
+    throw new Error('Supabase-Konfiguration ist unvollständig oder ungültig.');
+  }
   if (!supabaseClient) {
     supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
@@ -39,18 +58,44 @@ async function callRpc<T>(fnName: string, params?: Record<string, unknown>): Pro
 
 async function callRest<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, options);
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error((json as { error?: string }).error || 'Anfrage fehlgeschlagen.');
+  const contentType = res.headers.get('content-type') || '';
+  const text = await res.text();
+  let json: unknown = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = null;
   }
+
+  if (!res.ok) {
+    const errMsg =
+      json && typeof json === 'object' && 'error' in json && typeof (json as { error?: unknown }).error === 'string'
+        ? (json as { error: string }).error
+        : 'Anfrage fehlgeschlagen.';
+    throw new Error(errMsg);
+  }
+
+  if (
+    json === null ||
+    typeof json !== 'object' ||
+    (!contentType.includes('application/json') && text.trimStart().startsWith('<'))
+  ) {
+    throw new Error('Datenbank-Verbindung nicht aktiv (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY fehlen im Build).');
+  }
+
   return json as T;
 }
 
 export async function fetchBootstrap(): Promise<BootstrapPayload> {
-  if (isSupabaseMode) {
-    return callRpc<BootstrapPayload>('mosque_public_bootstrap');
+  const payload = isSupabaseMode
+    ? await callRpc<BootstrapPayload>('mosque_public_bootstrap')
+    : await callRest<BootstrapPayload>('/api/bootstrap');
+
+  if (!payload || typeof payload !== 'object' || !payload.settings || typeof payload.settings !== 'object') {
+    throw new Error('Ungültige Startdaten vom Server erhalten.');
   }
-  return callRest<BootstrapPayload>('/api/bootstrap');
+
+  return payload;
 }
 
 export async function verifyCommunityPin(pin: string): Promise<{ valid: boolean; error?: string }> {

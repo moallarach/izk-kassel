@@ -183,12 +183,19 @@ export const AdminDashboardModal: React.FC<AdminDashboardModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    setAuthError(null);
     fetchAdminStatus()
       .then((data) => {
         setNeedsBootstrap(Boolean(data.needsBootstrap));
         setUsesEnvPasscode(Boolean(data.usesEnvPasscode));
       })
-      .catch(() => {});
+      .catch((err) => {
+        setAuthError(
+          err instanceof Error
+            ? err.message
+            : 'Keine Verbindung zur Datenbank möglich.'
+        );
+      });
   }, [open]);
 
   const hydrateDrafts = (data: AdminOverviewPayload) => {
