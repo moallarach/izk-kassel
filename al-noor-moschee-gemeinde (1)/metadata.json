@@ -1,0 +1,6 @@
+{
+  "name": "Al-Noor Moschee Gemeinde",
+  "description": "Kostenlose Mobile-First Web-App (PWA) für Gebetszeiten, Qibla, Helferplan, Gäste-Infos, Veranstaltungen und Gemeindeleben.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
