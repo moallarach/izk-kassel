@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0F5C46"/>
+  <rect x="28" y="28" width="456" height="456" rx="88" stroke="#C99A3E" stroke-opacity="0.35" stroke-width="4"/>
+  <!-- Mosque Arch Silhouette -->
+  <path d="M136 376V248C136 178 192 128 256 104C320 128 376 178 376 248V376H136Z" fill="#FAF7F2"/>
+  <path d="M188 376V268C188 224 218 190 256 172C294 190 324 224 324 268V376H188Z" fill="#0F5C46"/>
+  <!-- Gold Crescent -->
+  <path d="M266 138C252 138 240 148 240 162C240 176 252 186 266 186C258 182 254 173 254 162C254 151 258 142 266 138Z" fill="#C99A3E"/>
+  <rect x="116" y="376" width="280" height="16" rx="8" fill="#C99A3E"/>
+</svg>
